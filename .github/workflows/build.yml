@@ -1,0 +1,32 @@
+name: Build and Scan
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [fraud_ai, green_ai, scheduler, collector, blockchain]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Build Docker image
+        run: |
+          docker build -t ghcr.io/${{ github.repository }}:${{ matrix.service }}-${{ github.sha }} ./${{ matrix.service }}
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ghcr.io/${{ github.repository }}:${{ matrix.service }}-${{ github.sha }}
+
+      - name: Sign image with Cosign
+        uses: sigstore/cosign-installer@v3
+        with:
+          cosign-release: 'v2.0.0'
+      - run: cosign sign --key cosign.key ghcr.io/${{ github.repository }}:${{ matrix.service }}-${{ github.sha }}
